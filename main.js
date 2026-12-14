@@ -5,7 +5,7 @@ import { FontLoader } from 'three/addons/loaders/FontLoader.js';
 import { TextGeometry } from 'three/addons/geometries/TextGeometry.js';
 import { GLTFExporter } from 'three/addons/exporters/GLTFExporter.js';
 import { STLExporter } from 'three/addons/exporters/STLExporter.js';
-import { Brush, Evaluator, SUBTRACTION } from 'three-bvh-csg';
+import { Brush, Evaluator, SUBTRACTION, ADDITION } from 'three-bvh-csg';
 
 /* ------------------------------------------------------------------ */
 /*  Dimensi (mm)                                                       */
@@ -344,7 +344,7 @@ function buildLogo(font) {
   const geo = new TextGeometry('OTM', {
     font,
     size: 12.4,
-    height: 0.75,
+    height: 1.0,
     curveSegments: 14,
     bevelEnabled: true,
     bevelThickness: 0.2,
@@ -412,7 +412,7 @@ function buildLogo(font) {
   frameShape.holes.push(frameHole);
 
   const frameGeo = new THREE.ExtrudeGeometry(frameShape, {
-    depth: 0.55,
+    depth: 0.8,
     bevelEnabled: true,
     bevelThickness: 0.08,
     bevelSize: 0.08,
@@ -439,7 +439,7 @@ function buildLogo(font) {
   }
 
   const boltGeo = new THREE.ExtrudeGeometry(lightningShape(), {
-    depth: 0.65,
+    depth: 0.9,
     bevelEnabled: true,
     bevelThickness: 0.1,
     bevelSize: 0.08,
@@ -476,7 +476,7 @@ function buildLogo(font) {
     return s;
   }
   const notchGeo = new THREE.ExtrudeGeometry(notchShape(), {
-    depth: 0.45, bevelEnabled: false, curveSegments: 1
+    depth: 0.7, bevelEnabled: false, curveSegments: 1
   });
   notchGeo.computeBoundingBox();
   const nbb = notchGeo.boundingBox;
@@ -494,7 +494,7 @@ function buildLogo(font) {
   // Power underline bar
   const underlineGeo = new THREE.ExtrudeGeometry(
     roundedRectPath(new THREE.Shape(), textW * 0.72, 1.0, 0.5),
-    { depth: 0.45, bevelEnabled: false, curveSegments: 8 }
+    { depth: 0.7, bevelEnabled: false, curveSegments: 8 }
   );
   const underline = new THREE.Mesh(underlineGeo, silverMat);
   underline.position.set(0, -textH / 2 - 2.2, 0);
@@ -1077,21 +1077,86 @@ function exportGLB() {
 /* ------------------------------------------------------------------ */
 /*  STL export (binary)                                                */
 /* ------------------------------------------------------------------ */
-function exportSTL() {
-  const exporter = new STLExporter();
-  // binary STL, only visible meshes
-  const visibleProduct = product.clone();
-  product.traverse((obj) => {
-    if (obj.isMesh && !obj.visible) {
-      visibleProduct.remove(obj);
+function collectExportMeshes(root, predicate) {
+  const meshes = [];
+  root.updateMatrixWorld(true);
+  root.traverse((obj) => {
+    if (!obj.isMesh || !obj.visible) return;
+    if (predicate && !predicate(obj)) return;
+    const geom = obj.geometry.clone();
+    geom.applyMatrix4(obj.matrixWorld);
+    // ensure indexed/normal data is sane for STL
+    if (!geom.index) {
+      // STLExporter handles non-indexed; keep as-is
     }
+    if (!geom.attributes.normal) geom.computeVertexNormals();
+    meshes.push(new THREE.Mesh(geom, obj.material));
   });
-  const data = exporter.parse(visibleProduct, { binary: true });
-  visibleProduct.traverse((obj) => {
-    if (obj.isMesh) obj.geometry.dispose();
-    if (obj.material) {
-      if (Array.isArray(obj.material)) obj.material.forEach(m => m.dispose());
-      else obj.material.dispose();
+  return meshes;
+}
+
+function exportSTL({ printReady = true } = {}) {
+  const exporter = new STLExporter();
+  const sceneExport = new THREE.Scene();
+
+  if (printReady) {
+    // Union shell + logo into a single solid for printing (fewer intersecting shells)
+    const shell = product.getObjectByName('Casing_Unibody');
+    const logo = product.getObjectByName('Emboss_Logo_OTM');
+    if (!shell) throw new Error('Shell tidak ditemukan untuk export STL');
+
+    try {
+      const evaluator = new Evaluator();
+      evaluator.useGroups = false;
+      evaluator.consolidateGroups = true;
+
+      let merged = new Brush(shell.geometry.clone());
+      merged.applyMatrix4(shell.matrixWorld);
+      merged.updateMatrixWorld(true);
+
+      if (logo) {
+        logo.updateMatrixWorld(true);
+        logo.traverse((obj) => {
+          if (!obj.isMesh) return;
+          const g = obj.geometry.clone();
+          g.applyMatrix4(obj.matrixWorld);
+          g.clearGroups();
+          const b = new Brush(g);
+          b.updateMatrixWorld(true);
+          merged = evaluator.evaluate(merged, b, ADDITION);
+        });
+      }
+
+      merged.geometry.clearGroups();
+      if (!merged.geometry.attributes.normal) merged.geometry.computeVertexNormals();
+      sceneExport.add(new THREE.Mesh(merged.geometry, shell.material));
+    } catch (e) {
+      console.warn('CSG union failed, falling back to separate meshes', e);
+      const include = (obj) => {
+        let p = obj;
+        while (p) {
+          if (p.name === 'Casing_Unibody' || p.name === 'Emboss_Logo_OTM') return true;
+          p = p.parent;
+        }
+        return false;
+      };
+      const meshes = collectExportMeshes(product, include);
+      for (const m of meshes) sceneExport.add(m);
+    }
+  } else {
+    const meshes = collectExportMeshes(product, () => true);
+    for (const m of meshes) sceneExport.add(m);
+  }
+
+  const data = exporter.parse(sceneExport, { binary: true });
+
+  sceneExport.traverse((obj) => {
+    if (obj.isMesh) {
+      obj.geometry.dispose();
+      if (obj.material) {
+        if (Array.isArray(obj.material)) obj.material.forEach((m) => m.dispose());
+        else obj.material.dispose();
+      }
     }
   });
   return data;
@@ -1131,12 +1196,12 @@ stlBtn.addEventListener('click', () => {
   const original = stlBtn.textContent;
   stlBtn.textContent = 'Menyiapkan…';
   try {
-    const data = exportSTL();
-    const blob = new Blob([data], { type: 'application/octet-stream' });
+    const data = exportSTL({ printReady: true });
+    const blob = new Blob([data], { type: 'model/stl' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = 'otm-unibody-casing.stl';
+    a.download = 'otm-unibody-casing-print-ready.stl';
     a.click();
     setTimeout(() => URL.revokeObjectURL(url), 4000);
     stlBtn.textContent = 'STL siap';

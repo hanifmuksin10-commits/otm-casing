@@ -4,6 +4,7 @@ import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.j
 import { FontLoader } from 'three/addons/loaders/FontLoader.js';
 import { TextGeometry } from 'three/addons/geometries/TextGeometry.js';
 import { GLTFExporter } from 'three/addons/exporters/GLTFExporter.js';
+import { STLExporter } from 'three/addons/exporters/STLExporter.js';
 import { Brush, Evaluator, SUBTRACTION } from 'three-bvh-csg';
 
 /* ------------------------------------------------------------------ */
@@ -933,6 +934,29 @@ function exportGLB() {
   });
 }
 
+/* ------------------------------------------------------------------ */
+/*  STL export (binary)                                                */
+/* ------------------------------------------------------------------ */
+function exportSTL() {
+  const exporter = new STLExporter();
+  // binary STL, only visible meshes
+  const visibleProduct = product.clone();
+  product.traverse((obj) => {
+    if (obj.isMesh && !obj.visible) {
+      visibleProduct.remove(obj);
+    }
+  });
+  const data = exporter.parse(visibleProduct, { binary: true });
+  visibleProduct.traverse((obj) => {
+    if (obj.isMesh) obj.geometry.dispose();
+    if (obj.material) {
+      if (Array.isArray(obj.material)) obj.material.forEach(m => m.dispose());
+      else obj.material.dispose();
+    }
+  });
+  return data;
+}
+
 glbBtn.addEventListener('click', async () => {
   if (glbBtn.disabled) return;
   glbBtn.disabled = true;
@@ -957,6 +981,34 @@ glbBtn.addEventListener('click', async () => {
     setTimeout(() => (glbBtn.textContent = original), 2200);
   } finally {
     glbBtn.disabled = false;
+  }
+});
+
+const stlBtn = document.getElementById('btn-stl');
+stlBtn.addEventListener('click', () => {
+  if (stlBtn.disabled) return;
+  stlBtn.disabled = true;
+  const original = stlBtn.textContent;
+  stlBtn.textContent = 'Menyiapkan…';
+  try {
+    const data = exportSTL();
+    const blob = new Blob([data], { type: 'application/octet-stream' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'otm-unibody-casing.stl';
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 4000);
+    stlBtn.textContent = 'STL siap';
+    setTimeout(() => {
+      stlBtn.textContent = original;
+    }, 1600);
+  } catch (err) {
+    console.error(err);
+    stlBtn.textContent = 'Gagal — coba lagi';
+    setTimeout(() => (stlBtn.textContent = original), 2200);
+  } finally {
+    stlBtn.disabled = false;
   }
 });
 

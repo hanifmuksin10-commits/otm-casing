@@ -316,7 +316,7 @@ function buildShell() {
 
   // Two panel-meter windows on the 77 mm face (+Z)
   for (const x of [-14.5, 14.5]) {
-    const win = new RoundedBoxGeometry(23, 13.5, 10, 3, 1.9);
+    const win = new RoundedBoxGeometry(23, 14, 10, 3, 1.9);
     win.translate(x, 0.5, 30);
     result = evaluator.evaluate(result, makeBrush(win), SUBTRACTION);
   }
@@ -616,8 +616,8 @@ function makeMeter(x, value, rgb) {
   group.position.set(x, 0.5, 0);
   group.name = `Voltmeter_${value}`;
 
-  const outer = roundedRectPath(new THREE.Shape(), 26, 16.5, 2.6);
-  const hole = roundedRectPath(new THREE.Path(), 23, 13.5, 2);
+  const outer = roundedRectPath(new THREE.Shape(), 26, 17, 2.6);
+  const hole = roundedRectPath(new THREE.Path(), 23, 14, 2);
   outer.holes.push(hole);
 
   const bezelGeo = new THREE.ExtrudeGeometry(outer, {
@@ -647,14 +647,14 @@ function makeMeter(x, value, rgb) {
     clearcoatRoughness: 0.1,
     envMapIntensity: 0.32,
   });
-  const screen = new THREE.Mesh(new THREE.PlaneGeometry(24.7, 15.1), screenMat);
+  const screen = new THREE.Mesh(new THREE.PlaneGeometry(24.7, 15.6), screenMat);
   screen.position.z = 30.78;
   screen.receiveShadow = true;
   group.add(screen);
 
   // thin inner lip, catches light between bezel and glass
   const lip = new THREE.Mesh(
-    new THREE.ShapeGeometry(roundedRectPath(new THREE.Shape(), 23.4, 13.9, 2.1)),
+    new THREE.ShapeGeometry(roundedRectPath(new THREE.Shape(), 23.4, 14.4, 2.1)),
     new THREE.MeshStandardMaterial({
       color: 0x050506,
       roughness: 0.5,

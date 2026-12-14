@@ -321,9 +321,9 @@ function buildShell() {
     result = evaluator.evaluate(result, makeBrush(win), SUBTRACTION);
   }
 
-  // Two cable ports, left = input, right = output
+  // Two cable ports, left = input, right = output (8mm diameter for 2x 4mm cables)
   for (const x of [-34, 34]) {
-    const port = new THREE.CylinderGeometry(3, 3, 12, 40, 1, false);
+    const port = new THREE.CylinderGeometry(4, 4, 12, 48, 1, false);
     port.rotateX(Math.PI / 2);
     port.translate(x, 0.5, 30);
     result = evaluator.evaluate(result, makeBrush(port), SUBTRACTION);
@@ -343,12 +343,12 @@ function buildLogo(font) {
 
   const geo = new TextGeometry('OTM', {
     font,
-    size: 12.8,
-    height: 0.7,
-    curveSegments: 12,
+    size: 12.4,
+    height: 0.75,
+    curveSegments: 14,
     bevelEnabled: true,
-    bevelThickness: 0.18,
-    bevelSize: 0.14,
+    bevelThickness: 0.2,
+    bevelSize: 0.16,
     bevelSegments: 3,
   });
 
@@ -356,10 +356,11 @@ function buildLogo(font) {
   let bb = geo.boundingBox;
   geo.translate(-(bb.min.x + bb.max.x) / 2, -(bb.min.y + bb.max.y) / 2, 0);
 
-  // bold italic stance, power/step-up feel
+  // Racing/power stance: stronger italic + wider
   const shear = new THREE.Matrix4();
-  shear.set(1, 0.18, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1);
+  shear.set(1, 0.28, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1);
   geo.applyMatrix4(shear);
+  geo.scale(1.08, 1, 1);
 
   geo.computeBoundingBox();
   bb = geo.boundingBox;
@@ -372,18 +373,42 @@ function buildLogo(font) {
   textMesh.receiveShadow = true;
   group.add(textMesh);
 
-  // Rounded-rect frame around the logo
-  const padX = 7.5;
-  const padY = 5.2;
-  const outerW = textW + padX * 2 + 14; // extra room for lightning
-  const outerH = textH + padY * 2;
-  const outerR = 3.2;
-  const innerW = outerW - 2.2;
-  const innerH = outerH - 2.2;
-  const innerR = 2.4;
+  // Angular (chamfered) frame for a racing/power look
+  function chamferedRectPath(w, h, c) {
+    const x = -w / 2, y = -h / 2;
+    const p = new THREE.Shape();
+    p.moveTo(x + c, y);
+    p.lineTo(x + w - c, y);
+    p.lineTo(x + w, y + c);
+    p.lineTo(x + w, y + h - c);
+    p.lineTo(x + w - c, y + h);
+    p.lineTo(x + c, y + h);
+    p.lineTo(x, y + h - c);
+    p.lineTo(x, y + c);
+    p.closePath();
+    return p;
+  }
+  function chamferedHolePath(w, h, c) {
+    const x = -w / 2, y = -h / 2;
+    const p = new THREE.Path();
+    p.moveTo(x + c, y);
+    p.lineTo(x + w - c, y);
+    p.lineTo(x + w, y + c);
+    p.lineTo(x + w, y + h - c);
+    p.lineTo(x + w - c, y + h);
+    p.lineTo(x + c, y + h);
+    p.lineTo(x, y + h - c);
+    p.lineTo(x, y + c);
+    p.closePath();
+    return p;
+  }
 
-  const frameShape = roundedRectPath(new THREE.Shape(), outerW, outerH, outerR);
-  const frameHole = roundedRectPath(new THREE.Path(), innerW, innerH, innerR);
+  const padX = 8.5;
+  const padY = 5.0;
+  const outerW = textW + padX * 2 + 16;
+  const outerH = textH + padY * 2;
+  const frameShape = chamferedRectPath(outerW, outerH, 3.5);
+  const frameHole = chamferedHolePath(outerW - 2.2, outerH - 2.2, 2.8);
   frameShape.holes.push(frameHole);
 
   const frameGeo = new THREE.ExtrudeGeometry(frameShape, {
@@ -392,7 +417,7 @@ function buildLogo(font) {
     bevelThickness: 0.08,
     bevelSize: 0.08,
     bevelSegments: 2,
-    curveSegments: 16,
+    curveSegments: 1,
   });
   const frame = new THREE.Mesh(frameGeo, silverMat);
   frame.castShadow = true;
@@ -402,32 +427,30 @@ function buildLogo(font) {
   // Lightning bolts flanking the text
   function lightningShape() {
     const s = new THREE.Shape();
-    // stylized bolt pointing down-right then sharp zig
-    s.moveTo(-1.6, 5.2);
-    s.lineTo(2.2, 5.2);
-    s.lineTo(0.4, 0.8);
-    s.lineTo(2.8, 0.8);
-    s.lineTo(-1.2, -6.2);
-    s.lineTo(0.2, -0.6);
-    s.lineTo(-2.4, -0.6);
+    s.moveTo(-1.8, 5.6);
+    s.lineTo(2.6, 5.6);
+    s.lineTo(0.6, 1.0);
+    s.lineTo(3.2, 1.0);
+    s.lineTo(-1.4, -6.6);
+    s.lineTo(0.2, -0.8);
+    s.lineTo(-2.8, -0.8);
     s.closePath();
     return s;
   }
 
   const boltGeo = new THREE.ExtrudeGeometry(lightningShape(), {
-    depth: 0.6,
+    depth: 0.65,
     bevelEnabled: true,
     bevelThickness: 0.1,
     bevelSize: 0.08,
     bevelSegments: 2,
     curveSegments: 1,
   });
-  // center bolt geometry
   boltGeo.computeBoundingBox();
   const bbb = boltGeo.boundingBox;
   boltGeo.translate(-(bbb.min.x + bbb.max.x) / 2, -(bbb.min.y + bbb.max.y) / 2, 0);
 
-  const boltOffsetX = textW / 2 + 5.2;
+  const boltOffsetX = textW / 2 + 6.2;
   const leftBolt = new THREE.Mesh(boltGeo.clone(), silverMat);
   leftBolt.position.set(-boltOffsetX, 0, 0);
   leftBolt.castShadow = true;
@@ -440,27 +463,43 @@ function buildLogo(font) {
   rightBolt.receiveShadow = true;
   group.add(rightBolt);
 
-  // Small accent lines (power/step-up feel) at corners
-  function accentBar(w, h) {
-    const g = new THREE.ExtrudeGeometry(
-      roundedRectPath(new THREE.Shape(), w, h, h / 2),
-      { depth: 0.45, bevelEnabled: false, curveSegments: 8 }
-    );
-    return g;
+  // Speed accent notches on frame sides (racing feel, kept inside casing width)
+  function notchShape() {
+    const s = new THREE.Shape();
+    s.moveTo(-0.8, 3.0);
+    s.lineTo(1.4, 0);
+    s.lineTo(-0.8, -3.0);
+    s.lineTo(-1.8, -3.0);
+    s.lineTo(0.4, 0);
+    s.lineTo(-1.8, 3.0);
+    s.closePath();
+    return s;
   }
-  const barGeo = accentBar(5.5, 0.9);
-  const barPositions = [
-    [-outerW / 2 + 5.2, outerH / 2 + 1.8],
-    [ outerW / 2 - 5.2, outerH / 2 + 1.8],
-    [-outerW / 2 + 5.2, -outerH / 2 - 1.8],
-    [ outerW / 2 - 5.2, -outerH / 2 - 1.8],
-  ];
-  for (const [bx, by] of barPositions) {
-    const bar = new THREE.Mesh(barGeo.clone(), silverMat);
-    bar.position.set(bx, by, 0);
-    bar.castShadow = true;
-    group.add(bar);
+  const notchGeo = new THREE.ExtrudeGeometry(notchShape(), {
+    depth: 0.45, bevelEnabled: false, curveSegments: 1
+  });
+  notchGeo.computeBoundingBox();
+  const nbb = notchGeo.boundingBox;
+  notchGeo.translate(-(nbb.min.x + nbb.max.x) / 2, -(nbb.min.y + nbb.max.y) / 2, 0);
+
+  for (const side of [-1, 1]) {
+    const notch = new THREE.Mesh(notchGeo, silverMat);
+    // Place inside the frame, between bolt and frame edge
+    notch.position.set(side * (outerW / 2 - 4.0), 0, 0);
+    if (side < 0) notch.scale.x = -1;
+    notch.castShadow = true;
+    group.add(notch);
   }
+
+  // Power underline bar
+  const underlineGeo = new THREE.ExtrudeGeometry(
+    roundedRectPath(new THREE.Shape(), textW * 0.72, 1.0, 0.5),
+    { depth: 0.45, bevelEnabled: false, curveSegments: 8 }
+  );
+  const underline = new THREE.Mesh(underlineGeo, silverMat);
+  underline.position.set(0, -textH / 2 - 2.2, 0);
+  underline.castShadow = true;
+  group.add(underline);
 
   // Orient group to lie flat on top of casing and place it
   group.rotation.x = -Math.PI / 2;
@@ -672,8 +711,9 @@ function makeGrommet(x, labelText) {
   const group = new THREE.Group();
   group.position.set(x, 0.5, 0);
 
+  // Sized for 8mm hole (2x 4mm cables)
   const sleeve = new THREE.Mesh(
-    new THREE.CylinderGeometry(2.94, 2.94, 3.8, 40, 1, true),
+    new THREE.CylinderGeometry(3.92, 3.92, 3.8, 48, 1, true),
     rubberMat
   );
   sleeve.rotation.x = Math.PI / 2;
@@ -682,19 +722,19 @@ function makeGrommet(x, labelText) {
   group.add(sleeve);
 
   const back = new THREE.Mesh(
-    new THREE.CircleGeometry(2.97, 40),
+    new THREE.CircleGeometry(3.96, 48),
     new THREE.MeshStandardMaterial({ color: 0x030304, roughness: 0.98, metalness: 0 })
   );
   back.position.z = 27.54;
   group.add(back);
 
-  const ring = new THREE.Mesh(new THREE.TorusGeometry(3.86, 1.18, 22, 56), rubberMat);
+  const ring = new THREE.Mesh(new THREE.TorusGeometry(5.0, 1.25, 22, 64), rubberMat);
   ring.position.z = 29.96;
   ring.castShadow = true;
   group.add(ring);
 
   const washer = new THREE.Mesh(
-    new THREE.CylinderGeometry(5.04, 5.04, 0.5, 48, 1, true),
+    new THREE.CylinderGeometry(6.25, 6.25, 0.55, 56, 1, true),
     rubberMat
   );
   washer.rotation.x = Math.PI / 2;

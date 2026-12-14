@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#d7d9db" />
+  <title>OTM Unibody — Casing Elektronik 3D</title>
+  <meta name="description" content="Model 3D interaktif casing elektronik ABS hitam doff, unibody tanpa sambungan. Rongga 77 × 55 × 33 mm, dinding 2 mm." />
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23141517'/%3E%3Ctext x='32' y='41' text-anchor='middle' font-family='Arial Black,Arial' font-size='22' font-weight='900' fill='%23d9dce0'%3EOTM%3C/text%3E%3C/svg%3E" />
+  <link rel="stylesheet" href="./styles.css" />
+  <script type="importmap">
+  {
+    "imports": {
+      "three": "./vendor/three.module.js",
+      "three/addons/": "./vendor/addons/",
+      "three-mesh-bvh": "./vendor/three-mesh-bvh/index.js",
+      "three-bvh-csg": "./vendor/three-bvh-csg.module.js"
+    }
+  }
+  </script>
+</head>
+<body>
+  <div class="stage" aria-hidden="true"></div>
+  <canvas id="scene" aria-label="Model 3D casing elektronik OTM"></canvas>
+
+  <div class="vignette" aria-hidden="true"></div>
+
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-mark">OTM</div>
+      <div class="brand-copy">
+        <strong>Casing Unibody</strong>
+        <span>ABS matte · prototipe 01</span>
+      </div>
+    </div>
+
+    <nav class="toolbar" aria-label="Kontrol tampilan">
+      <button class="tool" id="btn-annotate" type="button" aria-pressed="false">
+        <span class="tool-dot"></span>Anotasi
+      </button>
+      <button class="tool is-on" id="btn-turntable" type="button" aria-pressed="true">
+        <span class="tool-dot"></span>Turntable
+      </button>
+      <button class="tool" id="btn-glb" type="button">Unduh .GLB</button>
+      <button class="tool tool-icon" id="btn-reset" type="button" aria-label="Atur ulang tampilan" title="Atur ulang (R)">
+        <svg viewBox="0 0 20 20" fill="none" aria-hidden="true">
+          <path d="M15.5 7.2A6.1 6.1 0 1 0 16 11.8" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
+          <path d="M15.6 3.6v3.9h-3.9" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+      </button>
+    </nav>
+  </header>
+
+  <aside class="specs" id="specs" aria-label="Spesifikasi casing">
+    <div class="specs-head">
+      <span class="kicker"><i></i>Spesifikasi</span>
+      <span class="specs-code">OTM—EN/01</span>
+    </div>
+    <dl>
+      <div><dt>Rongga dalam</dt><dd>77 × 55 × 33 <em>mm</em></dd></div>
+      <div><dt>Dimensi luar</dt><dd>81 × 59 × 37 <em>mm</em></dd></div>
+      <div><dt>Dinding</dt><dd>2 <em>mm</em></dd></div>
+      <div><dt>Material</dt><dd>ABS hitam doff</dd></div>
+    </dl>
+    <p class="specs-note">Bodi paten menyatu · tanpa tutup, baut, atau dudukan pengikat</p>
+  </aside>
+
+  <div class="views" role="group" aria-label="Sudut pandang">
+    <button class="view is-active" data-view="hero" type="button"><span>01</span>Hero ¾</button>
+    <button class="view" data-view="meters" type="button"><span>02</span>Sisi meter</button>
+    <button class="view" data-view="top" type="button"><span>03</span>Atas</button>
+    <button class="view" data-view="open" type="button"><span>04</span>Mulut terbuka</button>
+  </div>
+
+  <div class="hint">
+    <span><b>Drag</b> putar</span>
+    <span><b>Scroll</b> zoom</span>
+    <span><b>1–4</b> sudut</span>
+  </div>
+
+  <div class="anno-layer" id="anno-layer" aria-hidden="true">
+    <svg class="leaders" id="leaders"></svg>
+    <div class="labels" id="labels"></div>
+  </div>
+
+  <div class="loader" id="loader">
+    <div class="loader-box">
+      <div class="loader-mark">OTM</div>
+      <div class="loader-copy">
+        <p>Menyiapkan model</p>
+        <span>Unibody casing · presisi 2 mm</span>
+      </div>
+      <div class="loader-track"><i></i></div>
+    </div>
+  </div>
+
+  <div class="fatal" id="fatal" hidden>
+    <strong>Model gagal dimuat.</strong>
+    <p id="fatal-msg"></p>
+  </div>
+
+  <script type="module" src="./main.js"></script>
+</body>
+</html>

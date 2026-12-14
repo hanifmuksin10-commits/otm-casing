@@ -338,14 +338,17 @@ function buildShell() {
 }
 
 function buildLogo(font) {
+  const group = new THREE.Group();
+  group.name = 'Emboss_Logo_OTM';
+
   const geo = new TextGeometry('OTM', {
     font,
-    size: 13.8,
-    height: 0.62,
+    size: 12.8,
+    height: 0.7,
     curveSegments: 12,
     bevelEnabled: true,
-    bevelThickness: 0.16,
-    bevelSize: 0.12,
+    bevelThickness: 0.18,
+    bevelSize: 0.14,
     bevelSegments: 3,
   });
 
@@ -353,24 +356,121 @@ function buildLogo(font) {
   let bb = geo.boundingBox;
   geo.translate(-(bb.min.x + bb.max.x) / 2, -(bb.min.y + bb.max.y) / 2, 0);
 
-  // bold italic stance, typical of automotive badging
+  // bold italic stance, power/step-up feel
   const shear = new THREE.Matrix4();
-  shear.set(1, 0.125, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1);
+  shear.set(1, 0.18, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1);
   geo.applyMatrix4(shear);
 
   geo.computeBoundingBox();
   bb = geo.boundingBox;
-  geo.translate(-(bb.min.x + bb.max.x) / 2, 0, 0);
+  const textW = bb.max.x - bb.min.x;
+  const textH = bb.max.y - bb.min.y;
+  geo.translate(-(bb.min.x + bb.max.x) / 2, -(bb.min.y + bb.max.y) / 2, 0);
 
-  geo.rotateX(-Math.PI / 2);
-  geo.computeBoundingBox();
-  geo.translate(0, TOP - 0.08 - geo.boundingBox.min.y, 0);
+  const textMesh = new THREE.Mesh(geo, silverMat);
+  textMesh.castShadow = true;
+  textMesh.receiveShadow = true;
+  group.add(textMesh);
 
-  const mesh = new THREE.Mesh(geo, silverMat);
-  mesh.name = 'Emboss_Logo_OTM';
-  mesh.castShadow = true;
-  mesh.receiveShadow = true;
-  return mesh;
+  // Rounded-rect frame around the logo
+  const padX = 7.5;
+  const padY = 5.2;
+  const outerW = textW + padX * 2 + 14; // extra room for lightning
+  const outerH = textH + padY * 2;
+  const outerR = 3.2;
+  const innerW = outerW - 2.2;
+  const innerH = outerH - 2.2;
+  const innerR = 2.4;
+
+  const frameShape = roundedRectPath(new THREE.Shape(), outerW, outerH, outerR);
+  const frameHole = roundedRectPath(new THREE.Path(), innerW, innerH, innerR);
+  frameShape.holes.push(frameHole);
+
+  const frameGeo = new THREE.ExtrudeGeometry(frameShape, {
+    depth: 0.55,
+    bevelEnabled: true,
+    bevelThickness: 0.08,
+    bevelSize: 0.08,
+    bevelSegments: 2,
+    curveSegments: 16,
+  });
+  const frame = new THREE.Mesh(frameGeo, silverMat);
+  frame.castShadow = true;
+  frame.receiveShadow = true;
+  group.add(frame);
+
+  // Lightning bolts flanking the text
+  function lightningShape() {
+    const s = new THREE.Shape();
+    // stylized bolt pointing down-right then sharp zig
+    s.moveTo(-1.6, 5.2);
+    s.lineTo(2.2, 5.2);
+    s.lineTo(0.4, 0.8);
+    s.lineTo(2.8, 0.8);
+    s.lineTo(-1.2, -6.2);
+    s.lineTo(0.2, -0.6);
+    s.lineTo(-2.4, -0.6);
+    s.closePath();
+    return s;
+  }
+
+  const boltGeo = new THREE.ExtrudeGeometry(lightningShape(), {
+    depth: 0.6,
+    bevelEnabled: true,
+    bevelThickness: 0.1,
+    bevelSize: 0.08,
+    bevelSegments: 2,
+    curveSegments: 1,
+  });
+  // center bolt geometry
+  boltGeo.computeBoundingBox();
+  const bbb = boltGeo.boundingBox;
+  boltGeo.translate(-(bbb.min.x + bbb.max.x) / 2, -(bbb.min.y + bbb.max.y) / 2, 0);
+
+  const boltOffsetX = textW / 2 + 5.2;
+  const leftBolt = new THREE.Mesh(boltGeo.clone(), silverMat);
+  leftBolt.position.set(-boltOffsetX, 0, 0);
+  leftBolt.castShadow = true;
+  leftBolt.receiveShadow = true;
+  group.add(leftBolt);
+
+  const rightBolt = new THREE.Mesh(boltGeo, silverMat);
+  rightBolt.position.set(boltOffsetX, 0, 0);
+  rightBolt.castShadow = true;
+  rightBolt.receiveShadow = true;
+  group.add(rightBolt);
+
+  // Small accent lines (power/step-up feel) at corners
+  function accentBar(w, h) {
+    const g = new THREE.ExtrudeGeometry(
+      roundedRectPath(new THREE.Shape(), w, h, h / 2),
+      { depth: 0.45, bevelEnabled: false, curveSegments: 8 }
+    );
+    return g;
+  }
+  const barGeo = accentBar(5.5, 0.9);
+  const barPositions = [
+    [-outerW / 2 + 5.2, outerH / 2 + 1.8],
+    [ outerW / 2 - 5.2, outerH / 2 + 1.8],
+    [-outerW / 2 + 5.2, -outerH / 2 - 1.8],
+    [ outerW / 2 - 5.2, -outerH / 2 - 1.8],
+  ];
+  for (const [bx, by] of barPositions) {
+    const bar = new THREE.Mesh(barGeo.clone(), silverMat);
+    bar.position.set(bx, by, 0);
+    bar.castShadow = true;
+    group.add(bar);
+  }
+
+  // Orient group to lie flat on top of casing and place it
+  group.rotation.x = -Math.PI / 2;
+
+  // Compute placement so it sits on top surface
+  const box = new THREE.Box3().setFromObject(group);
+  const yOffset = TOP - 0.06 - box.min.y;
+  group.position.y += yOffset;
+
+  return group;
 }
 
 function roundRect(ctx, x, y, w, h, r) {
